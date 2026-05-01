@@ -30,7 +30,7 @@ Add via Xcode → File → Add Package Dependencies → enter the repo URL.
 Or in `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/tmarq/DynamicKit.git", from: "0.1.0")
+.package(url: "https://github.com/scalecode-solutions/DynamicKit.git", from: "0.1.0")
 ```
 
 Then add `"DynamicKit"` to your target's dependencies.
