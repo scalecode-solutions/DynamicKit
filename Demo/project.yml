@@ -1,0 +1,35 @@
+name: DynamicKitDemo
+
+options:
+  bundleIdPrefix: app.dynamickit
+  deploymentTarget:
+    iOS: "18.0"
+  developmentLanguage: en
+  createIntermediateGroups: true
+
+packages:
+  DynamicKit:
+    path: ..
+
+targets:
+  DynamicKitDemo:
+    type: application
+    platform: iOS
+    sources:
+      - path: DynamicKitDemo
+    dependencies:
+      - package: DynamicKit
+        product: DynamicKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.dynamickit.demo
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "6.0"
+        IPHONEOS_DEPLOYMENT_TARGET: "18.0"
+        GENERATE_INFOPLIST_FILE: "YES"
+        INFOPLIST_KEY_UILaunchScreen_Generation: "YES"
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: "YES"
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: ""
