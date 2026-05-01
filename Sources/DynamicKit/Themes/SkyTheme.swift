@@ -1,9 +1,12 @@
 import SwiftUI
 
-/// Sky — animated mesh gradient with horizontal cloud-like drift.
+/// Sky — animated mesh gradient with horizontal cloud-like drift, plus
+/// soft diagonal light shafts overlaid via `colorEffect` to simulate
+/// sunlight cutting through clouds.
 ///
 /// Three points (top-middle, center, bottom-middle) drift left-right at
-/// different frequencies and amplitudes to evoke clouds moving across.
+/// different frequencies for the cloud-drift base, and the `SkyRays`
+/// shader adds drifting beam-shaped highlights.
 public struct SkyTheme: DynamicTheme {
     public static let name: String = "sky"
 
@@ -14,14 +17,25 @@ public struct SkyTheme: DynamicTheme {
     }
 
     public var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
-            let time = effectiveTime(context.date)
-            MeshGradient(
-                width: 3,
-                height: 3,
-                points: meshPoints(time: time),
-                colors: meshColors
-            )
+        GeometryReader { proxy in
+            TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
+                let time = effectiveTime(context.date)
+                let shaderTime = Float(time.truncatingRemainder(dividingBy: 1024))
+                let size = proxy.size
+                MeshGradient(
+                    width: 3,
+                    height: 3,
+                    points: meshPoints(time: time),
+                    colors: meshColors
+                )
+                .colorEffect(
+                    ShaderLibrary.bundle(.module).skyRays(
+                        .float2(Float(size.width), Float(size.height)),
+                        .float(shaderTime),
+                        .float(rayIntensity)
+                    )
+                )
+            }
         }
         .ignoresSafeArea()
     }
@@ -52,5 +66,12 @@ public struct SkyTheme: DynamicTheme {
             p[3], p[1], p[3],
             p[2], p[4], p[2]
         ]
+    }
+
+    private var rayIntensity: Float {
+        switch state {
+        case .playing:                  return 0.4
+        case .paused, .staticFallback: return 0.0
+        }
     }
 }

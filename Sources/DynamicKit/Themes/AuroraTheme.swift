@@ -28,16 +28,36 @@ public struct AuroraTheme: DynamicTheme {
     ]
 
     public var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
-            let time = effectiveTime(context.date)
-            MeshGradient(
-                width: 3,
-                height: 3,
-                points: meshPoints(time: time),
-                colors: meshColors(time: time)
-            )
+        GeometryReader { proxy in
+            TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
+                let time = effectiveTime(context.date)
+                // Wrap before casting to Float — float32 precision at ~789M
+                // (seconds since 2001) freezes shader animation otherwise.
+                let shaderTime = Float(time.truncatingRemainder(dividingBy: 1024))
+                let size = proxy.size
+                MeshGradient(
+                    width: 3,
+                    height: 3,
+                    points: meshPoints(time: time),
+                    colors: meshColors(time: time)
+                )
+                .colorEffect(
+                    ShaderLibrary.bundle(.module).auroraShimmer(
+                        .float2(Float(size.width), Float(size.height)),
+                        .float(shaderTime),
+                        .float(shimmerIntensity)
+                    )
+                )
+            }
         }
         .ignoresSafeArea()
+    }
+
+    private var shimmerIntensity: Float {
+        switch state {
+        case .playing:                  return 0.5
+        case .paused, .staticFallback: return 0.0
+        }
     }
 
     private func effectiveTime(_ date: Date) -> TimeInterval {

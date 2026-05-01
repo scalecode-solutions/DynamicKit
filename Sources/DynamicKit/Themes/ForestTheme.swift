@@ -1,8 +1,14 @@
 import SwiftUI
 
-/// Forest — mossy greens with gentle multi-point sway, evoking light wind
-/// through canopy. Low amplitude on every inner point at slightly different
-/// frequencies so the motion never lines up.
+/// Forest — mossy greens with gentle multi-point sway, plus a subtle
+/// raindrop overlay rendered via `colorEffect`.
+///
+/// Two layers stack:
+/// 1. **Mesh** — six points sway low-amplitude at desynchronized
+///    frequencies for "wind through canopy" motion.
+/// 2. **Rain** (`ForestRain.metal`) — 28 falling raindrops as thin
+///    vertical streaks with per-drop speed and opacity variation.
+///    Cool blue-white tinted, additive over the green base.
 public struct ForestTheme: DynamicTheme {
     public static let name: String = "forest"
 
@@ -13,14 +19,25 @@ public struct ForestTheme: DynamicTheme {
     }
 
     public var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
-            let time = effectiveTime(context.date)
-            MeshGradient(
-                width: 3,
-                height: 3,
-                points: meshPoints(time: time),
-                colors: meshColors
-            )
+        GeometryReader { proxy in
+            TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
+                let time = effectiveTime(context.date)
+                let shaderTime = Float(time.truncatingRemainder(dividingBy: 1024))
+                let size = proxy.size
+                MeshGradient(
+                    width: 3,
+                    height: 3,
+                    points: meshPoints(time: time),
+                    colors: meshColors
+                )
+                .colorEffect(
+                    ShaderLibrary.bundle(.module).forestRain(
+                        .float2(Float(size.width), Float(size.height)),
+                        .float(shaderTime),
+                        .float(rainIntensity)
+                    )
+                )
+            }
         }
         .ignoresSafeArea()
     }
@@ -34,7 +51,6 @@ public struct ForestTheme: DynamicTheme {
 
     private func meshPoints(time: TimeInterval) -> [SIMD2<Float>] {
         let t = Float(time * 0.20)
-        // Each inner point sways slightly, all out of sync
         let topMidX = 0.50 + 0.06 * sin(t * 0.7)
         let midLeftY = 0.50 + 0.05 * sin(t * 0.5)
         let centerX = 0.50 + 0.08 * cos(t * 0.4)
@@ -55,5 +71,12 @@ public struct ForestTheme: DynamicTheme {
             p[1], p[4], p[2],
             p[0], p[3], p[0]
         ]
+    }
+
+    private var rainIntensity: Float {
+        switch state {
+        case .playing:                  return 0.6
+        case .paused, .staticFallback: return 0.0
+        }
     }
 }

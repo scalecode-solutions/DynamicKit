@@ -1,12 +1,15 @@
 import SwiftUI
 
-/// Embers — warm reds/oranges with a slow breathing pulse, like a fire
-/// catching light and dimming in a steady rhythm (~7s period).
+/// Embers — warm reds/oranges with a slow breathing pulse plus floating
+/// ember particles rising from the fire zone.
 ///
-/// The breathing effect is achieved by **modulating the center color's
-/// brightness**, not by moving mesh points. Edge midpoints in a
-/// `MeshGradient` must stay on their respective edges; moving them inward
-/// pulls the gradient away from the frame and leaves dark bands visible.
+/// Two layers stack on top of the breathing mesh gradient:
+/// 1. **Mesh** — center color cycles between deep red (dim breath) and
+///    bright yellow-orange (hot breath) over a ~7s period; center point
+///    wobbles slightly. Edge midpoints stay locked to their edges.
+/// 2. **Ember particles** (`EmberParticles.metal`, `colorEffect`) —
+///    22 GPU-rendered embers rising from the fire zone toward the top
+///    of the frame, fading from hot orange to deeper red over their life.
 public struct EmbersTheme: DynamicTheme {
     public static let name: String = "embers"
 
@@ -17,14 +20,25 @@ public struct EmbersTheme: DynamicTheme {
     }
 
     public var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
-            let time = effectiveTime(context.date)
-            MeshGradient(
-                width: 3,
-                height: 3,
-                points: meshPoints(time: time),
-                colors: meshColors(time: time)
-            )
+        GeometryReader { proxy in
+            TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
+                let time = effectiveTime(context.date)
+                let shaderTime = Float(time.truncatingRemainder(dividingBy: 1024))
+                let size = proxy.size
+                MeshGradient(
+                    width: 3,
+                    height: 3,
+                    points: meshPoints(time: time),
+                    colors: meshColors(time: time)
+                )
+                .colorEffect(
+                    ShaderLibrary.bundle(.module).emberParticles(
+                        .float2(Float(size.width), Float(size.height)),
+                        .float(shaderTime),
+                        .float(particleIntensity)
+                    )
+                )
+            }
         }
         .ignoresSafeArea()
     }
@@ -38,7 +52,6 @@ public struct EmbersTheme: DynamicTheme {
 
     private func meshPoints(time: TimeInterval) -> [SIMD2<Float>] {
         let t = Float(time * 0.90)
-        // Only the center wobbles. Edges and corners stay pinned.
         let cx: Float = 0.50 + 0.06 * cos(t * 1.3)
         let cy: Float = 0.50 + 0.06 * sin(t * 1.1)
         return [
@@ -50,10 +63,8 @@ public struct EmbersTheme: DynamicTheme {
 
     private func meshColors(time: TimeInterval) -> [Color] {
         let t = time * 0.90
-        let breath = 0.5 * (1 + sin(t))  // 0...1, ~7s period
+        let breath = 0.5 * (1 + sin(t))
 
-        // Center pulses between deep red (dim) and bright yellow-orange (hot).
-        // RGB values come from the embers palette stops.
         let centerColor = Color(
             red:   0.75 + 0.25 * breath,
             green: 0.15 + 0.50 * breath,
@@ -66,5 +77,12 @@ public struct EmbersTheme: DynamicTheme {
             p[1], centerColor, p[1],
             p[4], p[3], p[4]
         ]
+    }
+
+    private var particleIntensity: Float {
+        switch state {
+        case .playing:                  return 1.0
+        case .paused, .staticFallback: return 0.0
+        }
     }
 }
