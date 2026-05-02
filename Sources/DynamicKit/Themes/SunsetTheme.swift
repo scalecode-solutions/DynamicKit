@@ -8,16 +8,25 @@ import SwiftUI
 ///    noise so downstream distortion has something visible to move.
 /// 2. **Heat haze** (`HeatHaze.metal`, `distortionEffect`) — vertical and
 ///    horizontal wobble strongest at the bottom, tapering to nothing in
-///    the upper half. Pushes the grain around making the haze visible.
+///    the upper half.
 /// 3. **Warm glow** (`SunsetGlow.metal`, `colorEffect`) — pulsing warm
 ///    light in the lower half, simulating heat radiating from the horizon.
+///
+/// Adapts to `colorScheme` — uses a toned-down palette + reduced shader
+/// intensities in dark mode.
 public struct SunsetTheme: DynamicTheme {
     public static let name: String = "sunset"
 
     public let state: RenderState
 
+    @Environment(\.colorScheme) private var colorScheme
+
     public init(state: RenderState) {
         self.state = state
+    }
+
+    private var palette: Palette {
+        colorScheme == .dark ? .sunsetDark : .sunset
     }
 
     public var body: some View {
@@ -32,13 +41,11 @@ public struct SunsetTheme: DynamicTheme {
                     points: meshPoints(time: time),
                     colors: meshColors
                 )
-                // 1. Add subtle grain so the haze has something to distort.
                 .colorEffect(
                     ShaderLibrary.bundle(.module).sunsetGrain(
                         .float(grainIntensity)
                     )
                 )
-                // 2. Heat-haze distortion in the lower half.
                 .distortionEffect(
                     ShaderLibrary.bundle(.module).heatHaze(
                         .float2(Float(size.width), Float(size.height)),
@@ -47,7 +54,6 @@ public struct SunsetTheme: DynamicTheme {
                     ),
                     maxSampleOffset: CGSize(width: 30, height: 30)
                 )
-                // 3. Warm glow on top of the distorted result.
                 .colorEffect(
                     ShaderLibrary.bundle(.module).sunsetGlow(
                         .float2(Float(size.width), Float(size.height)),
@@ -79,7 +85,7 @@ public struct SunsetTheme: DynamicTheme {
     }
 
     private var meshColors: [Color] {
-        let p = Palette.sunset.colors
+        let p = palette.colors
         return [
             p[3], p[2], p[3],
             p[1], p[0], p[1],
@@ -89,26 +95,30 @@ public struct SunsetTheme: DynamicTheme {
 
     // MARK: - Shader parameters
 
-    /// Static grain — only present when motion is enabled (otherwise the
-    /// noise would still be visible while the haze is paused, which looks weird).
     private var grainIntensity: Float {
         switch state {
-        case .playing:                  return 0.04
-        case .paused, .staticFallback: return 0.0
+        case .playing:
+            return colorScheme == .dark ? 0.025 : 0.04
+        case .paused, .staticFallback:
+            return 0.0
         }
     }
 
     private var hazeStrength: Float {
         switch state {
-        case .playing:                  return 4.0
-        case .paused, .staticFallback: return 0.0
+        case .playing:
+            return colorScheme == .dark ? 2.5 : 4.0
+        case .paused, .staticFallback:
+            return 0.0
         }
     }
 
     private var glowIntensity: Float {
         switch state {
-        case .playing:                  return 0.5
-        case .paused, .staticFallback: return 0.0
+        case .playing:
+            return colorScheme == .dark ? 0.30 : 0.50
+        case .paused, .staticFallback:
+            return 0.0
         }
     }
 }

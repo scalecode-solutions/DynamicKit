@@ -7,19 +7,22 @@ import SwiftUI
 /// cycles on a different phase to add subtle counter-motion. Top corners
 /// are anchored to deep indigo (night sky) and bottom corners to mint
 /// (the green base of a real aurora) for visual stability.
+///
+/// Adapts to `colorScheme` — uses a toned-down palette + reduced shimmer
+/// intensity in dark mode.
 public struct AuroraTheme: DynamicTheme {
     public static let name: String = "aurora"
 
     public let state: RenderState
 
+    @Environment(\.colorScheme) private var colorScheme
+
     public init(state: RenderState) {
         self.state = state
     }
 
-    /// RGB stops for the aurora palette, used for time-based interpolation.
-    /// Indices match `Palette.aurora.colors`:
-    /// 0=indigo, 1=purple, 2=teal, 3=mint, 4=magenta.
-    private static let stops: [(r: Double, g: Double, b: Double)] = [
+    /// RGB stops mirroring `Palette.aurora` — used for time-based blending.
+    private static let lightStops: [(r: Double, g: Double, b: Double)] = [
         (0.10, 0.05, 0.30),
         (0.40, 0.10, 0.70),
         (0.05, 0.50, 0.65),
@@ -27,12 +30,23 @@ public struct AuroraTheme: DynamicTheme {
         (0.75, 0.30, 0.85)
     ]
 
+    /// RGB stops mirroring `Palette.auroraDark` — for dark mode rendering.
+    private static let darkStops: [(r: Double, g: Double, b: Double)] = [
+        (0.07, 0.03, 0.20),
+        (0.26, 0.07, 0.46),
+        (0.03, 0.33, 0.42),
+        (0.13, 0.52, 0.36),
+        (0.49, 0.20, 0.55)
+    ]
+
+    private var activeStops: [(r: Double, g: Double, b: Double)] {
+        colorScheme == .dark ? Self.darkStops : Self.lightStops
+    }
+
     public var body: some View {
         GeometryReader { proxy in
             TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
                 let time = effectiveTime(context.date)
-                // Wrap before casting to Float — float32 precision at ~789M
-                // (seconds since 2001) freezes shader animation otherwise.
                 let shaderTime = Float(time.truncatingRemainder(dividingBy: 1024))
                 let size = proxy.size
                 MeshGradient(
@@ -55,8 +69,10 @@ public struct AuroraTheme: DynamicTheme {
 
     private var shimmerIntensity: Float {
         switch state {
-        case .playing:                  return 0.5
-        case .paused, .staticFallback: return 0.0
+        case .playing:
+            return colorScheme == .dark ? 0.30 : 0.50
+        case .paused, .staticFallback:
+            return 0.0
         }
     }
 
@@ -82,21 +98,15 @@ public struct AuroraTheme: DynamicTheme {
     /// palette stops; the middle column cycles on an offset phase; corners
     /// are anchored to provide visual stability.
     private func meshColors(time: TimeInterval) -> [Color] {
-        let t = time * 0.10  // slow — ~63s per full sine cycle
+        let t = time * 0.10
 
-        // Center oscillates over palette indices [1, 4] (purple → teal → mint → magenta).
-        // Reaches magenta only at the peak of the sine wave, so pink no longer dominates.
-        let centerIndex = 1.0 + (sin(t) + 1) * 1.5             // 1.0 ... 4.0
+        let centerIndex = 1.0 + (sin(t) + 1) * 1.5
         let center = blendedColor(at: centerIndex)
 
-        // Middle column (top + bottom of the center column) cycles between teal and mint
-        // on a phase offset so the side never matches the center.
-        let columnIndex = 2.0 + (sin(t * 0.7 + .pi / 2) + 1) * 0.5  // 2.0 ... 3.0
+        let columnIndex = 2.0 + (sin(t * 0.7 + .pi / 2) + 1) * 0.5
         let column = blendedColor(at: columnIndex)
 
-        // Side cells: also cycling but on yet another phase, between teal and purple.
-        // Cooler tones balance the center when it reaches magenta.
-        let sideIndex = 1.5 + (cos(t * 0.5) + 1) * 0.5         // 1.5 ... 2.5
+        let sideIndex = 1.5 + (cos(t * 0.5) + 1) * 0.5
         let side = blendedColor(at: sideIndex)
 
         let indigo = staticColor(at: 0)
@@ -109,10 +119,8 @@ public struct AuroraTheme: DynamicTheme {
         ]
     }
 
-    /// Linearly interpolate between two adjacent palette stops by a fractional
-    /// index. Wraps around at the array boundary.
     private func blendedColor(at index: Double) -> Color {
-        let stops = Self.stops
+        let stops = activeStops
         let i = Int(index.rounded(.down)) % stops.count
         let frac = index - index.rounded(.down)
         let a = stops[i]
@@ -125,7 +133,7 @@ public struct AuroraTheme: DynamicTheme {
     }
 
     private func staticColor(at index: Int) -> Color {
-        let s = Self.stops[index]
+        let s = activeStops[index]
         return Color(red: s.r, green: s.g, blue: s.b)
     }
 }

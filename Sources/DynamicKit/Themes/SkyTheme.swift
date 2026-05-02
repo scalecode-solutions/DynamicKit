@@ -7,13 +7,22 @@ import SwiftUI
 /// Three points (top-middle, center, bottom-middle) drift left-right at
 /// different frequencies for the cloud-drift base, and the `SkyRays`
 /// shader adds drifting beam-shaped highlights.
+///
+/// Adapts to `colorScheme` — uses a toned-down palette + reduced ray
+/// intensity in dark mode.
 public struct SkyTheme: DynamicTheme {
     public static let name: String = "sky"
 
     public let state: RenderState
 
+    @Environment(\.colorScheme) private var colorScheme
+
     public init(state: RenderState) {
         self.state = state
+    }
+
+    private var palette: Palette {
+        colorScheme == .dark ? .skyDark : .sky
     }
 
     public var body: some View {
@@ -60,7 +69,7 @@ public struct SkyTheme: DynamicTheme {
     }
 
     private var meshColors: [Color] {
-        let p = Palette.sky.colors
+        let p = palette.colors
         return [
             p[0], p[1], p[0],
             p[3], p[1], p[3],
@@ -70,8 +79,10 @@ public struct SkyTheme: DynamicTheme {
 
     private var rayIntensity: Float {
         switch state {
-        case .playing:                  return 0.4
-        case .paused, .staticFallback: return 0.0
+        case .playing:
+            return colorScheme == .dark ? 0.20 : 0.40
+        case .paused, .staticFallback:
+            return 0.0
         }
     }
 }

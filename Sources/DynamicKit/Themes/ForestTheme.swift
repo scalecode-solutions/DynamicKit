@@ -6,16 +6,25 @@ import SwiftUI
 /// Two layers stack:
 /// 1. **Mesh** — six points sway low-amplitude at desynchronized
 ///    frequencies for "wind through canopy" motion.
-/// 2. **Rain** (`ForestRain.metal`) — 28 falling raindrops as thin
+/// 2. **Rain** (`ForestRain.metal`) — falling raindrops as thin
 ///    vertical streaks with per-drop speed and opacity variation.
 ///    Cool blue-white tinted, additive over the green base.
+///
+/// Adapts to `colorScheme` — uses a toned-down palette + reduced rain
+/// intensity in dark mode.
 public struct ForestTheme: DynamicTheme {
     public static let name: String = "forest"
 
     public let state: RenderState
 
+    @Environment(\.colorScheme) private var colorScheme
+
     public init(state: RenderState) {
         self.state = state
+    }
+
+    private var palette: Palette {
+        colorScheme == .dark ? .forestDark : .forest
     }
 
     public var body: some View {
@@ -65,7 +74,7 @@ public struct ForestTheme: DynamicTheme {
     }
 
     private var meshColors: [Color] {
-        let p = Palette.forest.colors
+        let p = palette.colors
         return [
             p[0], p[1], p[0],
             p[1], p[4], p[2],
@@ -75,8 +84,10 @@ public struct ForestTheme: DynamicTheme {
 
     private var rainIntensity: Float {
         switch state {
-        case .playing:                  return 0.6
-        case .paused, .staticFallback: return 0.0
+        case .playing:
+            return colorScheme == .dark ? 0.40 : 0.60
+        case .paused, .staticFallback:
+            return 0.0
         }
     }
 }

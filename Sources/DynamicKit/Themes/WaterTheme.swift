@@ -8,26 +8,27 @@ import SwiftUI
 /// Plus the underlying mesh gradient itself oscillates vertically out of
 /// phase between left and right edges for slow wave undulation.
 ///
-/// Note: only `position` is auto-injected for `.distortionEffect` and
-/// `position + color` for `.colorEffect`. Size must be passed explicitly,
-/// resolved here via `GeometryReader`.
+/// Adapts to `colorScheme` — uses a toned-down palette + reduced shader
+/// intensities in dark mode.
 public struct WaterTheme: DynamicTheme {
     public static let name: String = "water"
 
     public let state: RenderState
 
+    @Environment(\.colorScheme) private var colorScheme
+
     public init(state: RenderState) {
         self.state = state
+    }
+
+    private var palette: Palette {
+        colorScheme == .dark ? .waterDark : .water
     }
 
     public var body: some View {
         GeometryReader { proxy in
             TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
                 let time = effectiveTime(context.date)
-                // Wrap time before casting to Float. Float32 precision at
-                // ~789M (seconds since 2001) is ±47 — adding 16ms per frame
-                // wouldn't change the Float bits, so the shader sees a frozen
-                // time value. Wrapping by 1024s gives sub-millisecond precision.
                 let shaderTime = Float(time.truncatingRemainder(dividingBy: 1024))
                 let size = proxy.size
                 baseMesh(time: time)
@@ -65,7 +66,7 @@ public struct WaterTheme: DynamicTheme {
         let leftY: Float = 0.50 + 0.14 * sin(t * 0.6)
         let rightY: Float = 0.50 + 0.14 * sin(t * 0.6 + .pi)
         let centerY: Float = 0.50 + 0.06 * cos(t * 0.9)
-        let p = Palette.water.colors
+        let p = palette.colors
         return MeshGradient(
             width: 3,
             height: 3,
@@ -93,8 +94,10 @@ public struct WaterTheme: DynamicTheme {
 
     private var distortionStrength: Float {
         switch state {
-        case .playing:                  return 3.0
-        case .paused, .staticFallback: return 0.0
+        case .playing:
+            return colorScheme == .dark ? 2.0 : 3.0
+        case .paused, .staticFallback:
+            return 0.0
         }
     }
 
@@ -102,8 +105,10 @@ public struct WaterTheme: DynamicTheme {
 
     private var causticIntensity: Float {
         switch state {
-        case .playing:                  return 1.0
-        case .paused, .staticFallback: return 0.0
+        case .playing:
+            return colorScheme == .dark ? 0.6 : 1.0
+        case .paused, .staticFallback:
+            return 0.0
         }
     }
 }

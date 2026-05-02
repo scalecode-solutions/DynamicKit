@@ -8,15 +8,24 @@ import SwiftUI
 ///    bright yellow-orange (hot breath) over a ~7s period; center point
 ///    wobbles slightly. Edge midpoints stay locked to their edges.
 /// 2. **Ember particles** (`EmberParticles.metal`, `colorEffect`) —
-///    22 GPU-rendered embers rising from the fire zone toward the top
-///    of the frame, fading from hot orange to deeper red over their life.
+///    GPU-rendered embers rising from the fire zone toward the top of
+///    the frame, fading from hot orange to deeper red over their life.
+///
+/// Adapts to `colorScheme` — uses a toned-down palette + reduced particle
+/// intensity + dimmer breathing center range in dark mode.
 public struct EmbersTheme: DynamicTheme {
     public static let name: String = "embers"
 
     public let state: RenderState
 
+    @Environment(\.colorScheme) private var colorScheme
+
     public init(state: RenderState) {
         self.state = state
+    }
+
+    private var palette: Palette {
+        colorScheme == .dark ? .embersDark : .embers
     }
 
     public var body: some View {
@@ -65,24 +74,40 @@ public struct EmbersTheme: DynamicTheme {
         let t = time * 0.90
         let breath = 0.5 * (1 + sin(t))
 
-        let centerColor = Color(
-            red:   0.75 + 0.25 * breath,
-            green: 0.15 + 0.50 * breath,
-            blue:  0.05 + 0.15 * breath
-        )
-
-        let p = Palette.embers.colors
+        let p = palette.colors
         return [
             p[3], p[1], p[3],
-            p[1], centerColor, p[1],
+            p[1], breathingCenter(breath: breath), p[1],
             p[4], p[3], p[4]
         ]
     }
 
+    /// Center color that breathes between deep red (dim) and yellow-orange (hot).
+    /// Range matches palette stops 1 (dim) and 2 (hot) for the active mode.
+    private func breathingCenter(breath: Double) -> Color {
+        if colorScheme == .dark {
+            // Dark mode: between embersDark[1] (0.45, 0.09, 0.03) and embersDark[2] (0.60, 0.39, 0.12)
+            return Color(
+                red:   0.45 + 0.15 * breath,
+                green: 0.09 + 0.30 * breath,
+                blue:  0.03 + 0.09 * breath
+            )
+        } else {
+            // Light mode: between embers[1] (0.75, 0.15, 0.05) and embers[2] (1.00, 0.65, 0.20)
+            return Color(
+                red:   0.75 + 0.25 * breath,
+                green: 0.15 + 0.50 * breath,
+                blue:  0.05 + 0.15 * breath
+            )
+        }
+    }
+
     private var particleIntensity: Float {
         switch state {
-        case .playing:                  return 1.0
-        case .paused, .staticFallback: return 0.0
+        case .playing:
+            return colorScheme == .dark ? 0.65 : 1.0
+        case .paused, .staticFallback:
+            return 0.0
         }
     }
 }
